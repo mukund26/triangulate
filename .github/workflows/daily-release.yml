@@ -1,0 +1,37 @@
+name: Daily Puzzle Release
+
+on:
+  schedule:
+    # Runs every day at 00:00 UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Promote today's puzzle from vault to public
+        run: python scripts/release_today.py
+
+      - name: Commit released puzzle
+        run: |
+          git config user.name "triangulate-bot"
+          git config user.email "bot@triangulate.game"
+          git add vault/ public/puzzles/
+          if git diff --cached --quiet; then
+            echo "No new puzzle released today."
+          else
+            git commit -m "chore: release daily puzzle $(date -u +%Y-%m-%d)"
+            git push
+          fi

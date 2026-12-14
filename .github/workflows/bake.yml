@@ -1,0 +1,56 @@
+name: Bake Puzzles
+
+on:
+  push:
+    paths:
+      - 'queue.csv'
+      - 'scripts/bake_puzzles.py'
+  schedule:
+    # Weekly Sunday at 02:00 UTC to top up puzzles automatically
+    - cron: '0 2 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - name: Cache HuggingFace embedding model
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-minilm-${{ runner.os }}-v1
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Bake puzzles into vault
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/bake_puzzles.py
+
+      - name: Release today's puzzle if ready
+        run: python scripts/release_today.py
+
+      - name: Commit baked puzzles
+        run: |
+          git config user.name "triangulate-bot"
+          git config user.email "bot@triangulate.game"
+          git add queue.csv vault/ public/puzzles/
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: bake daily puzzles"
+            git push
+          fi

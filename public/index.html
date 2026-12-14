@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TRIANGULATE — Daily Word Triangulation Game</title>
+  <meta name="description" content="Find one word that sits dead-center between three unrelated concepts. A daily semantic triangulation puzzle." />
+  <meta property="og:title" content="TRIANGULATE — Daily Word Game" />
+  <meta property="og:description" content="Can you hit the bullseye between 3 unrelated words in 5 guesses?" />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090c12;
+      --surface: #121722;
+      --surface-2: #192030;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f6fc;
+      --muted: #8b97ad;
+      --a-color: #38bdf8; /* Cyan */
+      --b-color: #fbbf24; /* Amber */
+      --c-color: #f43f5e; /* Rose */
+      --gold: #34d399;    /* Bullseye Emerald */
+      --accent: #818cf8;
+      --danger: #fb7185;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #151c2e 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    header {
+      width: 100%;
+      max-width: 560px;
+      padding: 14px 16px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.14em;
+      background: linear-gradient(135deg, #fff 0%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .puzzle-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .puzzle-pill:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: all 0.18s ease;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
+
+    /* Main Container */
+    main {
+      width: 100%;
+      max-width: 560px;
+      padding: 10px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    /* Status strip */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .guesses-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      transition: all 0.25s ease;
+    }
+    .dot.used { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 8px rgba(129, 140, 248, 0.5); }
+    .dot.great { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px rgba(52, 211, 153, 0.6); }
+
+    .best-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .best-badge span { color: var(--gold); }
+
+    /* Triangle Board */
+    .board-card {
+      position: relative;
+      background: linear-gradient(180deg, rgba(25, 32, 48, 0.72) 0%, rgba(14, 18, 28, 0.92) 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 8px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    #triangle-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .anchor-label {
+      font-family: 'Inter', sans-serif;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      paint-order: stroke;
+      stroke: #090c12;
+      stroke-width: 5px;
+      stroke-linejoin: round;
+    }
+
+    .pin-group {
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    @keyframes pinPop {
+      0% { transform: scale(0.1); opacity: 0; }
+      70% { transform: scale(1.18); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pin-enter {
+      animation: pinPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Breakdown Inspector */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-height: 92px;
+      justify-content: center;
+    }
+
+    .inspector-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .inspector-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .inspector-word {
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .inspector-score {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .bar-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .bar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Input Bar */
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    #guess-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    #guess-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+    }
+    #guess-input::placeholder { color: #5f6c85; font-weight: 500; }
+    #guess-input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: 0 20px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.12s, filter 0.18s;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 11px 16px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-secondary:hover { background: #232c42; }
+
+    .feedback-msg {
+      min-height: 20px;
+      font-size: 0.8rem;
+      color: var(--danger);
+      text-align: center;
+      font-weight: 500;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.32s ease; }
+
+    /* Guess History Chips */
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .guess-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .guess-chip:hover, .guess-chip.selected {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+    }
+
+    .guess-chip-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .guess-idx {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      width: 18px;
+    }
+
+    .guess-word-txt {
+      font-weight: 700;
+      font-size: 0.92rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .guess-score-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    /* Post-Game Summary Card */
+    .end-card {
+      background: linear-gradient(180deg, #171e30 0%, #111622 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .end-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tier-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .tier-score {
+      font-size: 1.65rem;
+      font-weight: 800;
+    }
+
+    .countdown-box {
+      text-align: right;
+    }
+    .countdown-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .countdown-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 1rem; margin-top: 2px; }
+
+    .top5-title {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .top5-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .top5-pill {
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      color: #a7f3d0;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .top5-pill:hover { background: rgba(52, 211, 153, 0.22); transform: translateY(-1px); }
+    .top5-pill span { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; opacity: 0.9; }
+
+    .end-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .end-actions > * { flex: 1; padding: 12px; }
+
+    /* Demo notice banner (only shows on initial 250-word demo file before GitHub Action runs) */
+    .demo-banner {
+      background: rgba(251, 191, 36, 0.09);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+      color: #fde68a;
+      font-size: 0.76rem;
+      padding: 8px 12px;
+      border-radius: 10px;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      place-items: center;
+      padding: 18px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: #131926;
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 85dvh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-head h2 { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.03em; }
+
+    .modal p, .modal li {
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+    .modal ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 6px;
+    }
+    .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 1.25rem; font-weight: 800; }
+    .stat-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 3px; text-transform: uppercase; }
+
+    .archive-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .archive-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 13px;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .archive-item:hover { border-color: var(--accent); }
+    .archive-item.active { border-color: var(--gold); background: rgba(52, 211, 153, 0.1); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 10px 18px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 200;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+          <polygon points="16,3 29,26 3,26" stroke="url(#g1)" stroke-width="2.5" stroke-linejoin="round" fill="rgba(129,140,248,0.12)" />
+          <circle cx="16" cy="18.3" r="3" fill="#34d399" />
+          <defs>
+            <linearGradient id="g1" x1="3" y1="3" x2="29" y2="26" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#38bdf8"/>
+              <stop offset="0.5" stop-color="#fbbf24"/>
+              <stop offset="1" stop-color="#f43f5e"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <span class="brand-title">TRIANGULATE</span>
+      <button id="archive-btn" class="puzzle-pill" title="Switch puzzle date">#1 · Loading</button>
+    </div>
+    <div class="header-actions">
+      <button id="sound-btn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      <button id="stats-btn" class="icon-btn" title="Stats & Streak" aria-label="Stats">📊</button>
+      <button id="help-btn" class="icon-btn" title="How to Play" aria-label="How to Play">?</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="demo-banner" class="demo-banner hidden">
+      Starter demo puzzle (~250 words). Run the <strong>Bake Puzzles</strong> GitHub Action once to unlock the full 25,000-word dictionary!
+    </div>
+
+    <div class="status-bar">
+      <div class="guesses-dots" id="guesses-dots"></div>
+      <div class="best-badge">BEST: <span id="best-score">—</span></div>
+    </div>
+
+    <div class="board-card">
+      <svg id="triangle-svg" viewBox="0 0 420 365" role="img" aria-label="Triangulate game board">
+        <defs>
+          <radialGradient id="bullseyeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#34d399" stop-opacity="0.28" />
+            <stop offset="60%" stop-color="#34d399" stop-opacity="0.06" />
+            <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="triEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.55" />
+            <stop offset="50%" stop-color="#fbbf24" stop-opacity="0.55" />
+            <stop offset="100%" stop-color="#f43f5e" stop-opacity="0.55" />
+          </linearGradient>
+        </defs>
+
+        <!-- Soft glow behind centroid (210, 223.33) -->
+        <circle cx="210" cy="223.3" r="88" fill="url(#bullseyeGlow)" />
+
+        <!-- Main equilateral triangle: A=(210,50), B=(60,310), C=(360,310) -->
+        <polygon points="210,50 60,310 360,310" fill="rgba(12, 16, 26, 0.55)" stroke="url(#triEdge)" stroke-width="2" stroke-linejoin="round" />
+
+        <!-- Subtle median guides -->
+        <line x1="210" y1="50" x2="210" y2="310" stroke="rgba(255,255,255,0.05)" stroke-dasharray="4 4" />
+        <line x1="60" y1="310" x2="285" y2="180" stroke="rgba(255,255,255,0.05)" stroke-dasharray="4 4" />
+        <line x1="360" y1="310" x2="135" y2="180" stroke="rgba(255,255,255,0.05)" stroke-dasharray="4 4" />
+
+        <!-- Concentric bullseye rings around centroid (210, 223.3) -->
+        <circle cx="210" cy="223.3" r="76" fill="none" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 4" />
+        <circle cx="210" cy="223.3" r="46" fill="none" stroke="rgba(52,211,153,0.18)" stroke-dasharray="3 3" />
+        <circle cx="210" cy="223.3" r="18" fill="rgba(52,211,153,0.1)" stroke="rgba(52,211,153,0.45)" stroke-width="1.5" />
+        <circle cx="210" cy="223.3" r="3" fill="#34d399" />
+
+        <!-- Corner nodes -->
+        <circle cx="210" cy="50" r="6" fill="#38bdf8" />
+        <circle cx="60" cy="310" r="6" fill="#fbbf24" />
+        <circle cx="360" cy="310" r="6" fill="#f43f5e" />
+
+        <!-- Anchor Labels -->
+        <text id="label-a" x="210" y="30" text-anchor="middle" fill="#38bdf8" class="anchor-label">ANCHOR A</text>
+        <text id="label-b" x="56" y="342" text-anchor="start" fill="#fbbf24" class="anchor-label">ANCHOR B</text>
+        <text id="label-c" x="364" y="342" text-anchor="end" fill="#f43f5e" class="anchor-label">ANCHOR C</text>
+
+        <!-- Dynamic Pins Layer -->
+        <g id="pins-layer"></g>
+        <!-- Preview Star Layer (for Top 5 reveal clicks) -->
+        <g id="preview-layer"></g>
+      </svg>
+    </div>
+
+    <div class="inspector" id="inspector">
+      <div class="inspector-empty">
+        Type <strong>one English word</strong> that connects all three corners.<br />
+        Stronger + more balanced matches land closer to the green bullseye.
+      </div>
+    </div>
+
+    <form class="input-row" id="guess-form" autocomplete="off">
+      <input id="guess-input" type="text" placeholder="Enter a bridging word..." maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="none" />
+      <button type="submit" id="submit-btn" class="btn-primary">Drop Pin</button>
+    </form>
+    <div class="feedback-msg" id="feedback-msg"></div>
+
+    <!-- End-of-game panel -->
+    <section class="end-card hidden" id="end-card">
+      <div class="end-top">
+        <div>
+          <div class="tier-label" id="end-tier">SHARPSHOOTER</div>
+          <div class="tier-score" id="end-score">88%</div>
+        </div>
+        <div class="countdown-box">
+          <div class="countdown-label">Next Puzzle</div>
+          <div class="countdown-val" id="countdown-val">--:--:--</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="top5-title">Top 5 Words Today (tap to plot)</div>
+        <div class="top5-grid" id="top5-grid" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="end-actions">
+        <button id="share-btn" class="btn-primary">Share Result</button>
+        <button id="end-archive-btn" class="btn-secondary">Past Puzzles</button>
+      </div>
+    </section>
+
+    <div class="history-list" id="history-list"></div>
+  </main>
+
+  <!-- How to Play Modal -->
+  <div class="modal-backdrop" id="help-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>How to Play TRIANGULATE</h2>
+        <button class="icon-btn" data-close="help-modal">✕</button>
+      </div>
+      <p>Find <strong>one common English word</strong> that sits right at the conceptual center of all three corner words.</p>
+      <ul>
+        <li><strong>5 Guesses:</strong> Each guess drops a pin pulled toward whichever corners it connects to most strongly.</li>
+        <li><strong>Hit the Bullseye:</strong> High scores require both <em>strength</em> (real link to all three) and <em>balance</em>. Unrelated words drift toward the edges.</li>
+        <li><strong>Inspect Pins:</strong> Tap any pin or guess row to see its 0–100 breakdown across all three anchors.</li>
+        <li><strong>Daily Reset:</strong> A fresh puzzle unlocks every day at 00:00 UTC.</li>
+      </ul>
+      <button class="btn-primary" style="padding:12px;" data-close="help-modal">Got it</button>
+    </div>
+  </div>
+
+  <!-- Stats Modal -->
+  <div class="modal-backdrop" id="stats-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Your Stats</h2>
+        <button class="icon-btn" data-close="stats-modal">✕</button>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-val" id="st-played">0</div><div class="stat-lbl">Played</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-streak">0</div><div class="stat-lbl">Streak</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-best">0%</div><div class="stat-lbl">Best</div></div>
+        <div class="stat-box"><div class="stat-val" id="st-avg">0%</div><div class="stat-lbl">Avg</div></div>
+      </div>
+      <p style="font-size:0.8rem;color:var(--muted);text-align:center;">Streaks count consecutive daily puzzles finished.</p>
+    </div>
+  </div>
+
+  <!-- Archive Modal -->
+  <div class="modal-backdrop" id="archive-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Puzzle Archive</h2>
+        <button class="icon-btn" data-close="archive-modal">✕</button>
+      </div>
+      <div class="archive-list" id="archive-list"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Copied to clipboard!</div>
+
+  <script>
+    const CONFIG = {
+      MAX_GUESSES: 5,
+      STORAGE_KEY: "triangulate_state_v1",
+      SITE_URL: window.location.href.split("?")[0],
+    };
+
+    // Triangle geometry (equilateral, side = 300)
+    const TRI = {
+      A: { x: 210, y: 50 },
+      B: { x: 60, y: 310 },
+      C: { x: 360, y: 310 },
+      CENTER: { x: 210, y: 223.333 },
+      INRADIUS: 86.6,
+    };
+
+    let manifest = { latest: null, dates: [] };
+    let currentPuzzle = null;
+    let currentDate = null;
+    let selectedGuessIndex = null;
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    // Persistent State
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        games: {}, // date -> { guesses: [{word, score, breakdown}], done: bool }
+        stats: { played: 0, streak: 0, maxStreak: 0, lastCompletedDate: null, totalBest: 0, bestEver: 0 },
+        sound: true,
+      };
+    }
+
+    let store = loadStore();
+    soundEnabled = store.sound !== false;
+
+    function saveStore() {
+      try {
+        localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(store));
+      } catch (e) {}
+    }
+
+    // Audio synth (zero external files)
+    function playTone(score) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        const notes = score >= 85 ? [523.25, 659.25, 783.99, 1046.5]
+                    : score >= 65 ? [440, 554.37, 659.25]
+                    : score >= 40 ? [329.63, 392.0]
+                    : [220, 196];
+        notes.forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = score >= 65 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.055);
+          gain.gain.setValueAtTime(0.001, now + i * 0.055);
+          gain.gain.exponentialRampToValueAtTime(0.09, now + i * 0.055 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.24);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.055);
+          osc.stop(now + i * 0.055 + 0.26);
+        });
+      } catch (e) {}
+    }
+
+    function geomMean(sA, sB, sC) {
+      return Math.round(Math.cbrt(Math.max(1, sA) * Math.max(1, sB) * Math.max(1, sC)));
+    }
+
+    function hashAngle(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return ((h >>> 0) % 360) * (Math.PI / 180);
+    }
+
+    // Clamp a point (x, y) safely inside the triangle with padding
+    function clampToTriangle(x, y) {
+      // Compute barycentric coords relative to A, B, C
+      const { A, B, C } = TRI;
+      const denom = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
+      let wA = ((B.y - C.y) * (x - C.x) + (C.x - B.x) * (y - C.y)) / denom;
+      let wB = ((C.y - A.y) * (x - C.x) + (A.x - C.x) * (y - C.y)) / denom;
+      let wC = 1 - wA - wB;
+
+      const pad = 0.04;
+      wA = Math.max(pad, wA);
+      wB = Math.max(pad, wB);
+      wC = Math.max(pad, wC);
+      const sum = wA + wB + wC;
+      wA /= sum; wB /= sum; wC /= sum;
+
+      return {
+        x: wA * A.x + wB * B.x + wC * C.x,
+        y: wA * A.y + wB * B.y + wC * C.y,
+      };
+    }
+
+    /**
+     * Converts [sA, sB, sC] + word into SVG coordinates.
+     * Solves the "Banana Problem": weak-but-balanced words are pushed radially outward
+     * so ONLY strong, balanced matches can land inside the green bullseye.
+     */
+    function computePinPos(breakdown, score, word) {
+      const [sA, sB, sC] = breakdown;
+      const total = Math.max(1, sA + sB + sC);
+      const wA = sA / total;
+      const wB = sB / total;
+      const wC = sC / total;
+
+      let bx = wA * TRI.A.x + wB * TRI.B.x + wC * TRI.C.x;
+      let by = wA * TRI.A.y + wB * TRI.B.y + wC * TRI.C.y;
+
+      let dx = bx - TRI.CENTER.x;
+      let dy = by - TRI.CENTER.y;
+      let dist = Math.hypot(dx, dy);
+
+      // Minimum radius enforced by weakness (score=100 -> 0px; score=0 -> ~82px)
+      const minRadius = (1 - score / 100) * (TRI.INRADIUS * 0.94);
+
+      if (dist < minRadius) {
+        let angle;
+        if (dist > 1.5) {
+          angle = Math.atan2(dy, dx);
+        } else {
+          angle = hashAngle(word);
+        }
+        bx = TRI.CENTER.x + Math.cos(angle) * minRadius;
+        by = TRI.CENTER.y + Math.sin(angle) * minRadius;
+      }
+
+      return clampToTriangle(bx, by);
+    }
+
+    function scoreColor(score) {
+      if (score >= 85) return "#34d399";
+      if (score >= 70) return "#a3e635";
+      if (score >= 50) return "#fbbf24";
+      return "#fb7185";
+    }
+
+    function scoreTier(score) {
+      if (score >= 90) return "BULLSEYE MASTER 🎯";
+      if (score >= 80) return "SHARPSHOOTER ✦";
+      if (score >= 68) return "NAVIGATOR 🧭";
+      if (score >= 50) return "EXPLORER 🗺️";
+      return "WANDERER 🌫️";
+    }
+
+    function scoreEmoji(score) {
+      if (score >= 85) return "🎯";
+      if (score >= 72) return "🟩";
+      if (score >= 55) return "🟨";
+      if (score >= 35) return "🟧";
+      return "🟥";
+    }
+
+    // Toast notification
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // Render everything for current puzzle
+    function getGameState() {
+      if (!store.games[currentDate]) {
+        store.games[currentDate] = { guesses: [], done: false };
+      }
+      return store.games[currentDate];
+    }
+
+    function renderBoard() {
+      const game = getGameState();
+      const [a, b, c] = currentPuzzle.anchors;
+
+      document.getElementById("label-a").textContent = a;
+      document.getElementById("label-b").textContent = b;
+      document.getElementById("label-c").textContent = c;
+      document.getElementById("archive-btn").textContent = `#${currentPuzzle.puzzle_number || 1} · ${currentDate}`;
+
+      document.getElementById("demo-banner").classList.toggle("hidden", !currentPuzzle.is_starter_demo);
+
+      // Dots
+      const dotsEl = document.getElementById("guesses-dots");
+      dotsEl.innerHTML = "";
+      for (let i = 0; i < CONFIG.MAX_GUESSES; i++) {
+        const d = document.createElement("div");
+        d.className = "dot";
+        if (game.guesses[i]) {
+          d.classList.add(game.guesses[i].score >= 80 ? "great" : "used");
+        }
+        dotsEl.appendChild(d);
+      }
+
+      // Best score
+      const best = game.guesses.length ? Math.max(...game.guesses.map(g => g.score)) : null;
+      document.getElementById("best-score").textContent = best !== null ? `${best}%` : "—";
+
+      // Pins SVG
+      const pinsLayer = document.getElementById("pins-layer");
+      pinsLayer.innerHTML = "";
+      document.getElementById("preview-layer").innerHTML = "";
+
+      game.guesses.forEach((g, idx) => {
+        const pos = computePinPos(g.breakdown, g.score, g.word);
+        const col = scoreColor(g.score);
+        const isSelected = selectedGuessIndex === idx;
+        const opacity = g.score < 25 ? 0.65 : 1;
+
+        const grp = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        grp.setAttribute("class", "pin-group");
+        grp.setAttribute("opacity", opacity);
+
+        // Outer pulse/selection halo
+        const halo = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        halo.setAttribute("cx", pos.x);
+        halo.setAttribute("cy", pos.y);
+        halo.setAttribute("r", isSelected ? 17 : 12);
+        halo.setAttribute("fill", col);
+        halo.setAttribute("fill-opacity", isSelected ? "0.28" : "0.14");
+        grp.appendChild(halo);
+
+        // Main pin dot
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("cx", pos.x);
+        circle.setAttribute("cy", pos.y);
+        circle.setAttribute("r", isSelected ? 9 : 7.5);
+        circle.setAttribute("fill", col);
+        circle.setAttribute("stroke", "#090c12");
+        circle.setAttribute("stroke-width", "2");
+        grp.appendChild(circle);
+
+        // Pin number
+        const num = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        num.setAttribute("x", pos.x);
+        num.setAttribute("y", pos.y + 3);
+        num.setAttribute("text-anchor", "middle");
+        num.setAttribute("font-size", "9");
+        num.setAttribute("font-weight", "800");
+        num.setAttribute("fill", "#090c12");
+        num.textContent = idx + 1;
+        grp.appendChild(num);
+
+        // Word label
+        const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        lbl.setAttribute("x", pos.x);
+        lbl.setAttribute("y", pos.y - 12);
+        lbl.setAttribute("text-anchor", "middle");
+        lbl.setAttribute("font-size", "10.5");
+        lbl.setAttribute("font-weight", "700");
+        lbl.setAttribute("fill", "#f8fafc");
+        lbl.setAttribute("paint-order", "stroke");
+        lbl.setAttribute("stroke", "#090c12");
+        lbl.setAttribute("stroke-width", "3.5");
+        lbl.textContent = `${g.word.toUpperCase()} (${g.score}%)`;
+        grp.appendChild(lbl);
+
+        grp.addEventListener("click", () => {
+          selectedGuessIndex = idx;
+          renderBoard();
+        });
+
+        pinsLayer.appendChild(grp);
+      });
+
+      // Inspector
+      const inspectTarget = selectedGuessIndex !== null && game.guesses[selectedGuessIndex]
+        ? game.guesses[selectedGuessIndex]
+        : (game.guesses.length ? game.guesses[game.guesses.length - 1] : null);
+      renderInspector(inspectTarget);
+
+      // History list
+      const histEl = document.getElementById("history-list");
+      histEl.innerHTML = "";
+      [...game.guesses].reverse().forEach((g, revIdx) => {
+        const idx = game.guesses.length - 1 - revIdx;
+        const col = scoreColor(g.score);
+        const row = document.createElement("div");
+        row.className = "guess-chip" + (selectedGuessIndex === idx ? " selected" : "");
+        row.innerHTML = `
+          <div class="guess-chip-left">
+            <span class="guess-idx">#${idx + 1}</span>
+            <span class="guess-word-txt">${escapeHtml(g.word)}</span>
+          </div>
+          <span class="guess-score-pill" style="background:${col}22;color:${col};border:1px solid ${col}44;">${g.score}%</span>
+        `;
+        row.addEventListener("click", () => {
+          selectedGuessIndex = idx;
+          renderBoard();
+        });
+        histEl.appendChild(row);
+      });
+
+      // Input & End card state
+      const inputEl = document.getElementById("guess-input");
+      const submitBtn = document.getElementById("submit-btn");
+      const endCard = document.getElementById("end-card");
+
+      if (game.done) {
+        inputEl.disabled = true;
+        submitBtn.disabled = true;
+        inputEl.placeholder = "Round complete! Check Top 5 below.";
+        endCard.classList.remove("hidden");
+        renderEndCard(game);
+      } else {
+        inputEl.disabled = false;
+        submitBtn.disabled = false;
+        inputEl.placeholder = `Guess ${game.guesses.length + 1} of ${CONFIG.MAX_GUESSES}...`;
+        endCard.classList.add("hidden");
+      }
+    }
+
+    function renderInspector(item, isTopPreview = false) {
+      const el = document.getElementById("inspector");
+      if (!item) {
+        el.innerHTML = `<div class="inspector-empty">Type <strong>one English word</strong> that connects all three corners.<br/>Stronger + more balanced matches land closer to the green bullseye.</div>`;
+        return;
+      }
+      const [a, b, c] = currentPuzzle.anchors;
+      const [sA, sB, sC] = item.breakdown;
+      const col = isTopPreview ? "#34d399" : scoreColor(item.score);
+      const tag = isTopPreview ? "★ TOP ANSWER · " : "";
+
+      el.innerHTML = `
+        <div class="inspector-head">
+          <div class="inspector-word">${tag}${escapeHtml(item.word)}</div>
+          <div class="inspector-score" style="color:${col}">${item.score}%</div>
+        </div>
+        <div class="bars">
+          <div class="bar-item">
+            <div class="bar-meta"><span style="color:var(--a-color)">${escapeHtml(a)}</span><span>${sA}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${sA}%;background:var(--a-color)"></div></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-meta"><span style="color:var(--b-color)">${escapeHtml(b)}</span><span>${sB}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${sB}%;background:var(--b-color)"></div></div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-meta"><span style="color:var(--c-color)">${escapeHtml(c)}</span><span>${sC}</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${sC}%;background:var(--c-color)"></div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEndCard(game) {
+      const best = game.guesses.length ? Math.max(...game.guesses.map(g => g.score)) : 0;
+      document.getElementById("end-tier").textContent = scoreTier(best);
+      document.getElementById("end-score").textContent = `Best: ${best}%`;
+
+      const topGrid = document.getElementById("top5-grid");
+      topGrid.innerHTML = "";
+      (currentPuzzle.top_answers || []).forEach(ans => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "top5-pill";
+        btn.innerHTML = `★ ${escapeHtml(ans.word.toUpperCase())} <span>${ans.score}%</span>`;
+        btn.addEventListener("click", () => plotTopPreview(ans));
+        topGrid.appendChild(btn);
+      });
+    }
+
+    function plotTopPreview(ans) {
+      const layer = document.getElementById("preview-layer");
+      layer.innerHTML = "";
+      const pos = computePinPos(ans.breakdown, ans.score, ans.word);
+
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const ring = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      ring.setAttribute("cx", pos.x);
+      ring.setAttribute("cy", pos.y);
+      ring.setAttribute("r", 15);
+      ring.setAttribute("fill", "rgba(52,211,153,0.22)");
+      ring.setAttribute("stroke", "#34d399");
+      ring.setAttribute("stroke-width", "1.5");
+      ring.setAttribute("stroke-dasharray", "3 2");
+      g.appendChild(ring);
+
+      const star = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      star.setAttribute("x", pos.x);
+      star.setAttribute("y", pos.y + 5);
+      star.setAttribute("text-anchor", "middle");
+      star.setAttribute("font-size", "14");
+      star.setAttribute("fill", "#fef08a");
+      star.textContent = "★";
+      g.appendChild(star);
+
+      const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      lbl.setAttribute("x", pos.x);
+      lbl.setAttribute("y", pos.y - 16);
+      lbl.setAttribute("text-anchor", "middle");
+      lbl.setAttribute("font-size", "11");
+      lbl.setAttribute("font-weight", "800");
+      lbl.setAttribute("fill", "#6ee7b7");
+      lbl.setAttribute("paint-order", "stroke");
+      lbl.setAttribute("stroke", "#090c12");
+      lbl.setAttribute("stroke-width", "4");
+      lbl.textContent = `★ ${ans.word.toUpperCase()} (${ans.score}%)`;
+      g.appendChild(lbl);
+
+      layer.appendChild(g);
+      renderInspector(ans, true);
+    }
+
+    function setFeedback(msg) {
+      const el = document.getElementById("feedback-msg");
+      el.textContent = msg;
+      if (msg) {
+        const inp = document.getElementById("guess-input");
+        inp.classList.remove("shake");
+        void inp.offsetWidth;
+        inp.classList.add("shake");
+      }
+    }
+
+    function recordCompletion(bestScore) {
+      const st = store.stats;
+      st.played += 1;
+      st.totalBest += bestScore;
+      st.bestEver = Math.max(st.bestEver || 0, bestScore);
+
+      // Update daily streak if playing the latest puzzle
+      if (currentDate === manifest.latest) {
+        if (st.lastCompletedDate) {
+          const prev = new Date(st.lastCompletedDate + "T00:00:00Z");
+          const curr = new Date(currentDate + "T00:00:00Z");
+          const diffDays = Math.round((curr - prev) / 86400000);
+          st.streak = diffDays === 1 ? st.streak + 1 : 1;
+        } else {
+          st.streak = 1;
+        }
+        st.maxStreak = Math.max(st.maxStreak || 0, st.streak);
+        st.lastCompletedDate = currentDate;
+      }
+    }
+
+    function handleGuess(e) {
+      e.preventDefault();
+      if (!currentPuzzle) return;
+      const game = getGameState();
+      if (game.done) return;
+
+      const inputEl = document.getElementById("guess-input");
+      const raw = inputEl.value.trim().toLowerCase().replace(/[^a-z]/g, "");
+      setFeedback("");
+
+      if (!raw) return;
+      if (raw.length < 3) {
+        setFeedback("Enter a word with at least 3 letters.");
+        return;
+      }
+
+      const anchorsLower = currentPuzzle.anchors.map(a => a.toLowerCase());
+      if (anchorsLower.includes(raw)) {
+        setFeedback("You can't guess one of the anchor words!");
+        return;
+      }
+
+      if (game.guesses.some(g => g.word === raw)) {
+        setFeedback("You already tried that word.");
+        return;
+      }
+
+      const breakdown = currentPuzzle.dict[raw];
+      if (!breakdown) {
+        setFeedback(`"${raw}" isn't in today's word list — try a common English word.`);
+        return;
+      }
+
+      const score = geomMean(breakdown[0], breakdown[1], breakdown[2]);
+      game.guesses.push({ word: raw, score, breakdown });
+      selectedGuessIndex = game.guesses.length - 1;
+      inputEl.value = "";
+
+      playTone(score);
+
+      if (game.guesses.length >= CONFIG.MAX_GUESSES || score >= 99) {
+        game.done = true;
+        const best = Math.max(...game.guesses.map(g => g.score));
+        recordCompletion(best);
+      }
+
+      saveStore();
+      renderBoard();
+    }
+
+    async function shareResult() {
+      const game = getGameState();
+      const best = Math.max(...game.guesses.map(g => g.score));
+      const strip = game.guesses.map(g => scoreEmoji(g.score)).join("");
+      const text = [
+        `🔺 TRIANGULATE #${currentPuzzle.puzzle_number || 1} (${currentDate})`,
+        `Best: ${best}% · ${scoreTier(best)}`,
+        strip,
+        CONFIG.SITE_URL,
+      ].join("\n");
+
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "TRIANGULATE", text });
+          return;
+        }
+      } catch (e) {}
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Share card copied!");
+      } catch (e) {
+        showToast("Could not copy — try manually.");
+      }
+    }
+
+    function updateStatsUI() {
+      const st = store.stats;
+      document.getElementById("st-played").textContent = st.played || 0;
+      document.getElementById("st-streak").textContent = st.streak || 0;
+      document.getElementById("st-best").textContent = `${st.bestEver || 0}%`;
+      const avg = st.played ? Math.round(st.totalBest / st.played) : 0;
+      document.getElementById("st-avg").textContent = `${avg}%`;
+    }
+
+    function openArchiveModal() {
+      const list = document.getElementById("archive-list");
+      list.innerHTML = "";
+      [...manifest.dates].reverse().forEach(d => {
+        const g = store.games[d];
+        const status = g && g.done
+          ? `Best: ${Math.max(...g.guesses.map(x => x.score))}% ✓`
+          : (g && g.guesses.length ? `${g.guesses.length}/${CONFIG.MAX_GUESSES}` : "Play");
+        const btn = document.createElement("button");
+        btn.className = "archive-item" + (d === currentDate ? " active" : "");
+        btn.innerHTML = `<span>${d}${d === manifest.latest ? " (Today)" : ""}</span><span style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:0.8rem;">${status}</span>`;
+        btn.addEventListener("click", () => {
+          closeModal("archive-modal");
+          loadPuzzle(d);
+        });
+        list.appendChild(btn);
+      });
+      openModal("archive-modal");
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    // Midnight UTC Countdown
+    function tickCountdown() {
+      const now = new Date();
+      const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0));
+      const diff = Math.max(0, Math.floor((next - now) / 1000));
+      const h = String(Math.floor(diff / 3600)).padStart(2, "0");
+      const m = String(Math.floor((diff % 3600) / 60)).padStart(2, "0");
+      const s = String(diff % 60).padStart(2, "0");
+      const el = document.getElementById("countdown-val");
+      if (el) el.textContent = `${h}:${m}:${s}`;
+    }
+    setInterval(tickCountdown, 1000);
+    tickCountdown();
+
+    // Load manifest & puzzle JSON
+    async function loadPuzzle(dateStr) {
+      try {
+        const res = await fetch(`./puzzles/${dateStr}.json?v=${Date.now()}`);
+        if (!res.ok) throw new Error("Puzzle not found");
+        currentPuzzle = await res.json();
+        currentDate = dateStr;
+        selectedGuessIndex = null;
+        setFeedback("");
+        renderBoard();
+      } catch (err) {
+        setFeedback("Could not load puzzle data. Please refresh.");
+      }
+    }
+
+    async function init() {
+      document.getElementById("sound-btn").textContent = soundEnabled ? "🔊" : "🔇";
+
+      try {
+        const res = await fetch(`./puzzles/manifest.json?v=${Date.now()}`);
+        if (res.ok) {
+          manifest = await res.json();
+        }
+      } catch (e) {}
+
+      const todayUtc = new Date().toISOString().slice(0, 10);
+      const targetDate = manifest.dates.includes(todayUtc)
+        ? todayUtc
+        : (manifest.latest || "2026-12-14");
+
+      await loadPuzzle(targetDate);
+    }
+
+    // Event bindings
+    document.getElementById("guess-form").addEventListener("submit", handleGuess);
+    document.getElementById("share-btn").addEventListener("click", shareResult);
+    document.getElementById("archive-btn").addEventListener("click", openArchiveModal);
+    document.getElementById("end-archive-btn").addEventListener("click", openArchiveModal);
+    document.getElementById("help-btn").addEventListener("click", () => openModal("help-modal"));
+    document.getElementById("stats-btn").addEventListener("click", () => {
+      updateStatsUI();
+      openModal("stats-modal");
+    });
+    document.getElementById("sound-btn").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      store.sound = soundEnabled;
+      saveStore();
+      document.getElementById("sound-btn").textContent = soundEnabled ? "🔊" : "🔇";
+    });
+
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
+    });
+    document.querySelectorAll(".modal-backdrop").forEach(bg => {
+      bg.addEventListener("click", (e) => {
+        if (e.target === bg) bg.classList.remove("open");
+      });
+    });
+
+    init();
+  </script>
+</body>
+</html>
